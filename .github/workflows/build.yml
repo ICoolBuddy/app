@@ -134,7 +134,13 @@ jobs:
         if: inputs.deploy_format == 'sideloaded' || inputs.deploy_format == 'trollstore'
         id: x_version
         run: |
-          wget "$IPA_URL" --no-verbose -O main/packages/com.atebits.Tweetie2.ipa
+          # "gh-draft:<tag>/<asset>" pulls the IPA from a private draft release of this repo
+          if [[ "$IPA_URL" == gh-draft:* ]]; then
+            SPEC="${IPA_URL#gh-draft:}"
+            gh release download "${SPEC%%/*}" -R "$GITHUB_REPOSITORY" -p "${SPEC#*/}" -O main/packages/com.atebits.Tweetie2.ipa
+          else
+            wget "$IPA_URL" --no-verbose -O main/packages/com.atebits.Tweetie2.ipa
+          fi
           unzip -q main/packages/com.atebits.Tweetie2.ipa -d main/tmp
           X_VERSION=$(grep -A 1 '<key>CFBundleShortVersionString</key>' main/tmp/Payload/Twitter.app/Info.plist |
             grep '<string>' | awk -F'[><]' '{print $3}')
@@ -142,6 +148,7 @@ jobs:
           echo "$X_VERSION"
         env:
           IPA_URL: ${{ inputs.decrypted_ipa_url }}
+          GH_TOKEN: ${{ github.token }}
 
       - name: Prepare Image Pack
         if: inputs.resource_pack_url != '' && (inputs.deploy_format == 'sideloaded' || inputs.deploy_format == 'trollstore')
